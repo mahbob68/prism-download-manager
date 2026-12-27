@@ -36,6 +36,8 @@ jobs:
         run: npm ci --prefix app
 
       - name: Initialize & Build Android APK
+        env:
+          CXXFLAGS_aarch64_linux_android: "-Dlutimes=utimes"
         run: |
           cd app
           npx tauri android init
