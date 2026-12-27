@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::time::Duration;
 
 /// Extract downloadable URLs from clipboard text.
@@ -54,6 +55,7 @@ pub struct ClipboardMonitor {
 
 impl ClipboardMonitor {
     /// Spawn the poller. `extensions` is re-read on every change so settings apply live.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub fn spawn<E, F>(extensions: E, on_urls: F) -> Self
     where
         E: Fn() -> Option<Vec<String>> + Send + 'static,
@@ -103,12 +105,22 @@ impl ClipboardMonitor {
             .expect("spawn clipboard thread");
         Self { stop }
     }
+
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    pub fn spawn<E, F>(_extensions: E, _on_urls: F) -> Self
+    where
+        E: Fn() -> Option<Vec<String>> + Send + 'static,
+        F: Fn(Vec<String>) + Send + 'static,
+    {
+        Self {
+            stop: Arc::new(AtomicBool::new(false)),
+        }
+    }
 }
 
 /// A counter the OS bumps on every clipboard change (`None`: not available, read every time).
 #[cfg(windows)]
 fn change_stamp() -> Option<i64> {
-    // SAFETY: no arguments; returns 0 when the caller has no window station access.
     let n = unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() };
     (n != 0).then_some(n as i64)
 }
@@ -120,7 +132,7 @@ fn change_stamp() -> Option<i64> {
     Some(unsafe { pb.changeCount() } as i64)
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "android", target_os = "ios")))]
 fn change_stamp() -> Option<i64> {
     None
 }
@@ -134,7 +146,6 @@ fn is_concealed() -> bool {
     let name: Vec<u16> = "ExcludeClipboardContentFromMonitorProcessing\0"
         .encode_utf16()
         .collect();
-    // SAFETY: NUL-terminated UTF-16 string; both calls only query clipboard metadata.
     unsafe {
         let fmt = RegisterClipboardFormatW(name.as_ptr());
         fmt != 0 && IsClipboardFormatAvailable(fmt) != 0
@@ -154,7 +165,7 @@ fn is_concealed() -> bool {
     })
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "android", target_os = "ios")))]
 fn is_concealed() -> bool {
     false
 }
@@ -185,7 +196,6 @@ mod tests {
         assert!(extract_urls("hello world", &exts).is_empty());
     }
 
-    /// Patterns work as in the browser extension: `0??` takes the parts of a split archive (#277).
     #[test]
     fn a_pattern_takes_split_archive_parts() {
         let exts = vec!["0??".to_string(), "zip".to_string()];
