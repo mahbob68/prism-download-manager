@@ -25,6 +25,7 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "ndk;26.3.11579264"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> "$GITHUB_ENV"
 
       - name: Setup Rust & Android Targets
         uses: dtolnay/rust-toolchain@stable
@@ -35,8 +36,6 @@ jobs:
         run: npm ci --prefix app
 
       - name: Initialize & Build Android APK
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
         run: |
           cd app
           npx tauri android init
