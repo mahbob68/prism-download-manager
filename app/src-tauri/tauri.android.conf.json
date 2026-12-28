@@ -10,7 +10,7 @@
     ]
   },
   "bundle": {
-    "externalBin": [],
-    "resources": {}
+    "externalBin": null,
+    "resources": null
   }
 }
